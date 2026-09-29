@@ -1,0 +1,1339 @@
+# Oracle Autonomous AI Database — Hands-on Lab
+
+> [!IMPORTANT]
+> **URL DEL TALLER**  
+> Escanea el código QR entregado por el instructor y abre la URL de la Autonomous Database.  
+> La URL real no se publica dentro de este Wiki.
+
+**Duración objetivo:** 2 a 3 horas  
+**Modalidad:** Hands-on  
+**Plataforma:** Oracle Autonomous AI Database / Autonomous Transaction Processing  
+**Herramientas:** Database Actions, SQL Worksheet, ORDS y Oracle APEX
+
+---
+
+## Bienvenido
+
+En este taller utilizarás una sola Oracle Autonomous AI Database para trabajar con:
+
+- Datos relacionales
+- JSON nativo
+- XML
+- Blockchain Tables
+- REST APIs con ORDS
+- Oracle APEX
+
+La idea central es utilizar **una sola plataforma de datos** y consumir la misma información mediante diferentes modelos y servicios.
+
+```text
+Usuario propio
+    |
+    v
+HOL_ORDERS
+    |
+    +--> Relacional
+    +--> JSON nativo
+    +--> XMLTYPE
+    |
+    +--> Blockchain Table
+    |
+    +--> ORDS REST API
+    |
+    +--> Oracle APEX
+```
+
+---
+
+# Roadmap del taller
+
+| Lab | Tema | Tiempo |
+|---|---|---:|
+| 0 | Welcome to Autonomous Database | 15 min |
+| 1 | Crear tu usuario y workspace APEX | 15 min |
+| 2 | Database Foundation | 15 min |
+| 3 | JSON nativo | 25 min |
+| 4 | XML | 20 min |
+| 5 | Blockchain Table | 20 min |
+| 6 | ORDS REST API | 25 min |
+| 7 | Oracle APEX | 30 min |
+| 8 | Validación final | 10 min |
+
+**Duración completa:** aproximadamente 2 h 55 min.
+
+---
+
+# Lab 0 — Welcome to Autonomous Database
+
+## Objetivo
+
+Conocer Database Actions antes de comenzar a crear objetos.
+
+## Task 1 — Acceso inicial
+
+1. Escanea el código QR entregado por el instructor.
+2. Abre la URL del taller.
+3. Inicia sesión inicialmente con:
+
+```text
+Username: ADMIN
+Password: entregada por el instructor
+```
+
+> [!CAUTION]
+> `ADMIN` se utiliza únicamente para crear tu usuario y preparar tu workspace.
+>
+> Después del Lab 1 debes cerrar esa sesión.
+
+---
+
+## Task 2 — Reconoce Database Actions
+
+Ubica las principales herramientas que utilizaremos:
+
+- **Development → SQL**  
+  SQL Worksheet.
+
+- **Development → REST**  
+  Servicios REST mediante ORDS.
+
+- **Data Studio**  
+  Carga y exploración de datos.
+
+- **Administration → Database Users**  
+  Administración de usuarios.
+
+- **APEX Workspaces**  
+  Administración de workspaces APEX.
+
+> [!NOTE]
+> No necesitas instalar SQL Developer en tu computador.
+>
+> El laboratorio utiliza las herramientas web incluidas con Autonomous Database.
+
+---
+
+# Lab 1 — Crear tu usuario y tu workspace
+
+## Objetivo
+
+Crear un usuario independiente para realizar todo el laboratorio.
+
+Cada estudiante trabajará en su propio esquema.
+
+Ejemplo:
+
+```text
+HOL01
+HOL02
+HOL03
+HOL04
+...
+```
+
+---
+
+## Task 1 — Crear el usuario
+
+Desde la sesión `ADMIN`:
+
+1. Abre **Administration**.
+2. Entra a **Database Users**.
+3. Haz clic en **+ Create User**.
+4. Utiliza el nombre asignado por el instructor.
+
+Ejemplo:
+
+```text
+HOL01
+```
+
+5. Define una contraseña.
+6. Habilita:
+
+```text
+Web Access
+```
+
+7. Asigna cuota sobre el tablespace:
+
+```text
+DATA
+```
+
+8. En **Granted Roles**, agrega:
+
+```text
+DWROLE
+APEX_ADMINISTRATOR_ROLE
+```
+
+> [!NOTE]
+> `DWROLE` proporciona los privilegios habituales requeridos para trabajar con objetos en Autonomous Database.
+
+> [!CAUTION]
+> `APEX_ADMINISTRATOR_ROLE` es un rol administrativo de Oracle APEX.
+>
+> En este taller se utiliza para permitir que el estudiante prepare su workspace APEX.
+
+9. Haz clic en **Create User**.
+
+---
+
+## Task 2 — Salir de ADMIN
+
+Una vez creado tu usuario:
+
+1. Cierra sesión de `ADMIN`.
+2. Regresa a la pantalla de acceso.
+3. Ingresa con tu usuario personal.
+
+Desde este momento:
+
+> [!IMPORTANT]
+> **Todos los labs deben ejecutarse con tu propio usuario.**
+>
+> No continúes trabajando con `ADMIN`.
+
+---
+
+## Task 3 — Verificar tu usuario
+
+Abre:
+
+```text
+Development
+   ↓
+SQL
+```
+
+### EJECUTA
+
+```sql
+SELECT USER AS CURRENT_USER
+FROM DUAL;
+```
+
+### Resultado esperado
+
+```text
+CURRENT_USER
+------------
+HOL01
+```
+
+Si aparece:
+
+```text
+ADMIN
+```
+
+no continúes.
+
+Cierra sesión e ingresa nuevamente con tu usuario.
+
+---
+
+## Task 4 — Crear tu workspace APEX
+
+Desde Database Actions:
+
+1. Abre **APEX Workspaces**.
+2. Selecciona **Create Workspace**.
+3. Define un nombre.
+
+Ejemplo:
+
+```text
+HOL01_WS
+```
+
+4. En **Database User**, selecciona:
+
+```text
+HOL01
+```
+
+5. Define la información solicitada para el administrador del workspace.
+6. Crea el workspace.
+
+### Checkpoint
+
+El workspace debe quedar asociado a:
+
+```text
+HOL01
+```
+
+y no a:
+
+```text
+ADMIN
+```
+
+---
+
+# Lab 2 — Database Foundation
+
+## Objetivo
+
+Crear el objeto principal que utilizaremos durante todo el taller.
+
+La tabla combinará:
+
+```text
+Datos relacionales
++
+JSON
++
+XML
+```
+
+---
+
+## Task 1 — Crear HOL_ORDERS
+
+Abre SQL Worksheet.
+
+### EJECUTA
+
+```sql
+BEGIN
+  EXECUTE IMMEDIATE 'DROP TABLE HOL_ORDERS PURGE';
+EXCEPTION
+  WHEN OTHERS THEN
+    IF SQLCODE != -942 THEN
+      RAISE;
+    END IF;
+END;
+/
+
+CREATE TABLE HOL_ORDERS (
+    ORDER_ID       NUMBER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    CUSTOMER_NAME  VARCHAR2(100) NOT NULL,
+    ORDER_DATE     TIMESTAMP DEFAULT SYSTIMESTAMP NOT NULL,
+    ORDER_DOC      JSON NOT NULL,
+    INVOICE_XML    XMLTYPE
+);
+```
+
+---
+
+## Task 2 — Insertar datos
+
+### EJECUTA
+
+```sql
+INSERT INTO HOL_ORDERS (
+    CUSTOMER_NAME,
+    ORDER_DOC,
+    INVOICE_XML
+)
+VALUES (
+    'ACME Colombia',
+    JSON('{
+      "estado": "NUEVO",
+      "canal": "WEB",
+      "vendedor": {
+        "nombre": "Ana",
+        "region": "Bogota"
+      },
+      "productos": [
+        {
+          "codigo": "P100",
+          "descripcion": "Monitor",
+          "cantidad": 2,
+          "precio": 120
+        },
+        {
+          "codigo": "P200",
+          "descripcion": "Teclado",
+          "cantidad": 1,
+          "precio": 75
+        }
+      ]
+    }'),
+    XMLTYPE(
+      '<factura>
+         <numero>F-1001</numero>
+         <moneda>USD</moneda>
+         <cliente>
+           <nombre>ACME Colombia</nombre>
+           <ciudad>Bogota</ciudad>
+         </cliente>
+         <total>315</total>
+       </factura>'
+    )
+);
+
+INSERT INTO HOL_ORDERS (
+    CUSTOMER_NAME,
+    ORDER_DOC,
+    INVOICE_XML
+)
+VALUES (
+    'Globex',
+    JSON('{
+      "estado": "APROBADO",
+      "canal": "PARTNER",
+      "vendedor": {
+        "nombre": "Luis",
+        "region": "Medellin"
+      },
+      "productos": [
+        {
+          "codigo": "P300",
+          "descripcion": "Mouse",
+          "cantidad": 3,
+          "precio": 30
+        }
+      ]
+    }'),
+    XMLTYPE(
+      '<factura>
+         <numero>F-1002</numero>
+         <moneda>USD</moneda>
+         <cliente>
+           <nombre>Globex</nombre>
+           <ciudad>Medellin</ciudad>
+         </cliente>
+         <total>90</total>
+       </factura>'
+    )
+);
+
+COMMIT;
+```
+
+---
+
+## Task 3 — Verificar
+
+### EJECUTA
+
+```sql
+SELECT
+    ORDER_ID,
+    CUSTOMER_NAME,
+    ORDER_DATE
+FROM HOL_ORDERS
+ORDER BY ORDER_ID;
+```
+
+### Resultado esperado
+
+Debes ver dos pedidos.
+
+---
+
+# Lab 3 — JSON nativo
+
+## Objetivo
+
+Trabajar directamente con las etiquetas y arrays almacenados en una columna `JSON`.
+
+Oracle AI Database utiliza un tipo SQL nativo `JSON`.
+
+---
+
+## Task 1 — Consultar etiquetas JSON
+
+### EJECUTA
+
+```sql
+SELECT
+    ORDER_ID,
+    CUSTOMER_NAME,
+    JSON_VALUE(
+        ORDER_DOC,
+        '$.estado'
+    ) AS ESTADO,
+    JSON_VALUE(
+        ORDER_DOC,
+        '$.vendedor.nombre'
+    ) AS VENDEDOR,
+    JSON_VALUE(
+        ORDER_DOC,
+        '$.vendedor.region'
+    ) AS REGION
+FROM HOL_ORDERS
+ORDER BY ORDER_ID;
+```
+
+---
+
+## Task 2 — Convertir un array JSON en filas SQL
+
+Utilizaremos:
+
+```text
+JSON_TABLE
+```
+
+### EJECUTA
+
+```sql
+SELECT
+    o.ORDER_ID,
+    jt.CODIGO,
+    jt.DESCRIPCION,
+    jt.CANTIDAD,
+    jt.PRECIO,
+    jt.CANTIDAD * jt.PRECIO AS TOTAL_LINEA
+FROM HOL_ORDERS o,
+     JSON_TABLE(
+       o.ORDER_DOC,
+       '$.productos[*]'
+       COLUMNS (
+         CODIGO      VARCHAR2(20)
+                     PATH '$.codigo',
+
+         DESCRIPCION VARCHAR2(100)
+                     PATH '$.descripcion',
+
+         CANTIDAD    NUMBER
+                     PATH '$.cantidad',
+
+         PRECIO      NUMBER
+                     PATH '$.precio'
+       )
+     ) jt
+ORDER BY o.ORDER_ID,
+         jt.CODIGO;
+```
+
+### Resultado esperado
+
+El pedido de ACME genera dos productos.
+
+El pedido de Globex genera un producto.
+
+---
+
+## Task 3 — Modificar una etiqueta JSON
+
+Utilizaremos:
+
+```text
+JSON_TRANSFORM
+```
+
+### EJECUTA
+
+```sql
+UPDATE HOL_ORDERS
+SET ORDER_DOC =
+    JSON_TRANSFORM(
+        ORDER_DOC,
+        SET '$.estado' = 'PROCESADO'
+    )
+WHERE ORDER_ID = 1;
+
+COMMIT;
+```
+
+---
+
+## Task 4 — Verificar
+
+### EJECUTA
+
+```sql
+SELECT
+    ORDER_ID,
+    JSON_VALUE(
+        ORDER_DOC,
+        '$.estado'
+    ) AS ESTADO
+FROM HOL_ORDERS
+ORDER BY ORDER_ID;
+```
+
+### Resultado esperado
+
+```text
+ORDER_ID  ESTADO
+--------  ----------
+1         PROCESADO
+2         APROBADO
+```
+
+---
+
+# Lab 4 — XML
+
+## Objetivo
+
+Consultar estructuras XML almacenadas en Oracle Database.
+
+Utilizaremos:
+
+```text
+XMLTYPE
+XMLQUERY
+XMLTABLE
+```
+
+---
+
+## Task 1 — Obtener un valor XML
+
+### EJECUTA
+
+```sql
+SELECT
+    ORDER_ID,
+    XMLCAST(
+      XMLQUERY(
+        '/factura/numero/text()'
+        PASSING INVOICE_XML
+        RETURNING CONTENT
+      )
+      AS VARCHAR2(30)
+    ) AS NUMERO_FACTURA
+FROM HOL_ORDERS
+ORDER BY ORDER_ID;
+```
+
+---
+
+## Task 2 — Convertir XML en columnas SQL
+
+### EJECUTA
+
+```sql
+SELECT
+    o.ORDER_ID,
+    x.NUMERO_FACTURA,
+    x.MONEDA,
+    x.CLIENTE,
+    x.CIUDAD,
+    x.TOTAL
+FROM HOL_ORDERS o,
+     XMLTABLE(
+       '/factura'
+       PASSING o.INVOICE_XML
+       COLUMNS
+         NUMERO_FACTURA VARCHAR2(30)
+                        PATH 'numero',
+
+         MONEDA         VARCHAR2(10)
+                        PATH 'moneda',
+
+         CLIENTE        VARCHAR2(100)
+                        PATH 'cliente/nombre',
+
+         CIUDAD         VARCHAR2(100)
+                        PATH 'cliente/ciudad',
+
+         TOTAL          NUMBER
+                        PATH 'total'
+     ) x
+ORDER BY o.ORDER_ID;
+```
+
+---
+
+## Qué acabamos de demostrar
+
+```text
+JSON_TABLE
+      |
+      v
+JSON → SQL
+
+
+XMLTABLE
+      |
+      v
+XML → SQL
+```
+
+---
+
+# Lab 5 — Blockchain Table
+
+## Objetivo
+
+Demostrar un registro append-only con integridad criptográfica dentro de Oracle Database.
+
+> [!IMPORTANT]
+> No existe un "campo blockchain".
+>
+> Tampoco existe un "tablespace blockchain".
+>
+> La capacidad utilizada en este laboratorio es:
+>
+> **BLOCKCHAIN TABLE**
+
+---
+
+## Task 1 — Crear Blockchain Table
+
+### EJECUTA
+
+```sql
+BEGIN
+  EXECUTE IMMEDIATE
+      'DROP TABLE HOL_ORDER_AUDIT PURGE';
+EXCEPTION
+  WHEN OTHERS THEN
+    IF SQLCODE != -942 THEN
+      NULL;
+    END IF;
+END;
+/
+
+CREATE BLOCKCHAIN TABLE HOL_ORDER_AUDIT (
+    EVENT_ID      NUMBER,
+    ORDER_ID      NUMBER,
+    EVENT_TYPE    VARCHAR2(30),
+    EVENT_TIME    TIMESTAMP DEFAULT SYSTIMESTAMP,
+    EVENT_DETAIL  VARCHAR2(400)
+)
+NO DROP UNTIL 0 DAYS IDLE
+NO DELETE UNTIL 16 DAYS AFTER INSERT
+HASHING USING "SHA2_512"
+VERSION "v1";
+```
+
+> [!NOTE]
+> En Oracle AI Database 26ai, el mínimo para:
+>
+> `NO DELETE UNTIL n DAYS AFTER INSERT`
+>
+> es **16 días**.
+
+---
+
+## Task 2 — Insertar eventos
+
+### EJECUTA
+
+```sql
+INSERT INTO HOL_ORDER_AUDIT (
+    EVENT_ID,
+    ORDER_ID,
+    EVENT_TYPE,
+    EVENT_DETAIL
+)
+VALUES (
+    1,
+    1,
+    'ORDER_CREATED',
+    'Order created in HOL'
+);
+
+INSERT INTO HOL_ORDER_AUDIT (
+    EVENT_ID,
+    ORDER_ID,
+    EVENT_TYPE,
+    EVENT_DETAIL
+)
+VALUES (
+    2,
+    1,
+    'STATUS_CHANGED',
+    'Status changed to PROCESADO'
+);
+
+COMMIT;
+```
+
+---
+
+## Task 3 — Intentar modificar el historial
+
+### EJECUTA
+
+```sql
+UPDATE HOL_ORDER_AUDIT
+SET EVENT_TYPE = 'CHANGED'
+WHERE EVENT_ID = 1;
+```
+
+### Resultado esperado
+
+> [!IMPORTANT]
+> **Este UPDATE debe fallar.**
+>
+> El error es parte del laboratorio.
+
+---
+
+## Task 4 — Verificar integridad
+
+### EJECUTA
+
+```sql
+SET SERVEROUTPUT ON;
+
+DECLARE
+  l_rows NUMBER;
+BEGIN
+
+  DBMS_BLOCKCHAIN_TABLE.VERIFY_ROWS(
+    schema_name               => USER,
+    table_name                => 'HOL_ORDER_AUDIT',
+    number_of_rows_verified   => l_rows,
+    verify_signature          => FALSE,
+    verify_delegate_signature => FALSE,
+    verify_countersignature   => FALSE
+  );
+
+  DBMS_OUTPUT.PUT_LINE(
+      'Rows verified: ' || l_rows
+  );
+
+END;
+/
+```
+
+### Resultado esperado
+
+```text
+Rows verified: 2
+```
+
+---
+
+# Lab 6 — ORDS REST API
+
+## Objetivo
+
+Exponer los pedidos mediante Oracle REST Data Services.
+
+---
+
+## Task 1 — Crear una vista para REST
+
+### EJECUTA
+
+```sql
+CREATE OR REPLACE VIEW HOL_ORDERS_API_V AS
+
+SELECT
+    o.ORDER_ID,
+    o.CUSTOMER_NAME,
+    o.ORDER_DATE,
+
+    JSON_VALUE(
+        o.ORDER_DOC,
+        '$.estado'
+    ) AS STATUS,
+
+    JSON_VALUE(
+        o.ORDER_DOC,
+        '$.vendedor.nombre'
+    ) AS SELLER,
+
+    XMLCAST(
+      XMLQUERY(
+        '/factura/numero/text()'
+        PASSING o.INVOICE_XML
+        RETURNING CONTENT
+      )
+      AS VARCHAR2(30)
+    ) AS INVOICE_NUMBER
+
+FROM HOL_ORDERS o;
+```
+
+---
+
+## Task 2 — Habilitar el esquema para ORDS
+
+### EJECUTA
+
+```sql
+BEGIN
+
+  ORDS.ENABLE_SCHEMA(
+    p_enabled             => TRUE,
+    p_schema              => USER,
+    p_url_mapping_type    => 'BASE_PATH',
+    p_url_mapping_pattern => LOWER(USER),
+    p_auto_rest_auth      => FALSE
+  );
+
+  ORDS.ENABLE_OBJECT(
+    p_enabled        => TRUE,
+    p_schema         => USER,
+    p_object         => 'HOL_ORDERS_API_V',
+    p_object_type    => 'VIEW',
+    p_object_alias   => 'orders',
+    p_auto_rest_auth => FALSE
+  );
+
+  COMMIT;
+
+END;
+/
+```
+
+---
+
+## Task 3 — Probar el endpoint
+
+La forma conceptual será:
+
+```text
+https://<ORDS-HOST>/ords/<usuario>/orders/
+```
+
+> [!IMPORTANT]
+> No intentes adivinar la URL.
+
+Desde Database Actions:
+
+```text
+Development
+   ↓
+REST
+```
+
+1. Localiza tu recurso.
+2. Confirma que está habilitado.
+3. Copia la URL publicada.
+4. Abre la URL en otra pestaña.
+
+### Resultado esperado
+
+Recibirás una respuesta JSON.
+
+---
+
+## Seguridad
+
+> [!CAUTION]
+> Este laboratorio utiliza:
+>
+> `p_auto_rest_auth => FALSE`
+>
+> únicamente para simplificar el hands-on.
+>
+> No representa una recomendación para producción.
+
+### Extensión opcional
+
+Si queda tiempo puede agregarse:
+
+```text
+OAuth 2.0
++
+ORDS_SECURITY
++
+Bearer Token
+```
+
+---
+
+# Lab 7 — Oracle APEX
+
+## Objetivo
+
+Crear una aplicación web sobre los mismos datos.
+
+---
+
+## Task 1 — Abrir APEX
+
+1. Abre Oracle APEX.
+2. Ingresa al workspace creado en Lab 1.
+3. Abre:
+
+```text
+App Builder
+```
+
+---
+
+## Task 2 — Crear la aplicación
+
+Selecciona:
+
+```text
+Create
+   ↓
+New Application
+```
+
+Nombre:
+
+```text
+Modern Orders HOL
+```
+
+---
+
+## Task 3 — Crear Interactive Report
+
+Agrega una página:
+
+```text
+Interactive Report
+```
+
+Utiliza esta consulta.
+
+### EJECUTA EN LA FUENTE SQL DEL REPORTE
+
+```sql
+SELECT
+    o.ORDER_ID,
+    o.CUSTOMER_NAME,
+    o.ORDER_DATE,
+
+    JSON_VALUE(
+        o.ORDER_DOC,
+        '$.estado'
+    ) AS STATUS,
+
+    JSON_VALUE(
+        o.ORDER_DOC,
+        '$.canal'
+    ) AS CHANNEL,
+
+    JSON_VALUE(
+        o.ORDER_DOC,
+        '$.vendedor.nombre'
+    ) AS SELLER,
+
+    x.NUMERO_FACTURA,
+    x.MONEDA,
+    x.TOTAL
+
+FROM HOL_ORDERS o,
+
+     XMLTABLE(
+       '/factura'
+       PASSING o.INVOICE_XML
+
+       COLUMNS
+
+         NUMERO_FACTURA VARCHAR2(30)
+                        PATH 'numero',
+
+         MONEDA         VARCHAR2(10)
+                        PATH 'moneda',
+
+         TOTAL          NUMBER
+                        PATH 'total'
+
+     ) x
+
+ORDER BY o.ORDER_ID;
+```
+
+---
+
+## Task 4 — Ejecutar la aplicación
+
+Ejecuta:
+
+```text
+Modern Orders HOL
+```
+
+El reporte debe mostrar información proveniente de:
+
+```text
+Relacional
++
+JSON
++
+XML
+```
+
+sin mover los datos fuera de Oracle Database.
+
+---
+
+# Lab 8 — Validación final
+
+## Task 1 — Objetos creados
+
+### EJECUTA
+
+```sql
+SELECT
+    OBJECT_NAME,
+    OBJECT_TYPE,
+    STATUS
+FROM USER_OBJECTS
+WHERE OBJECT_NAME IN (
+    'HOL_ORDERS',
+    'HOL_ORDER_AUDIT',
+    'HOL_ORDERS_API_V'
+)
+ORDER BY OBJECT_NAME;
+```
+
+---
+
+## Task 2 — JSON
+
+### EJECUTA
+
+```sql
+SELECT
+    COUNT(*) AS JSON_ORDERS
+FROM HOL_ORDERS
+WHERE JSON_VALUE(
+        ORDER_DOC,
+        '$.estado'
+      ) IS NOT NULL;
+```
+
+---
+
+## Task 3 — XML
+
+### EJECUTA
+
+```sql
+SELECT
+    COUNT(*) AS XML_ORDERS
+FROM HOL_ORDERS
+WHERE INVOICE_XML IS NOT NULL;
+```
+
+---
+
+## Task 4 — Blockchain
+
+### EJECUTA
+
+```sql
+SELECT
+    COUNT(*) AS AUDIT_EVENTS
+FROM HOL_ORDER_AUDIT;
+```
+
+---
+
+## Task 5 — ORDS
+
+Abre nuevamente tu endpoint.
+
+Debe seguir respondiendo correctamente.
+
+---
+
+## Task 6 — APEX
+
+Ejecuta:
+
+```text
+Modern Orders HOL
+```
+
+Verifica que el reporte cargue correctamente.
+
+---
+
+# Arquitectura final
+
+```text
+              Oracle Autonomous AI Database
+                         |
+         +---------------+---------------+
+         |               |               |
+       HOL01           HOL02           HOL03
+         |
+     HOL_ORDERS
+         |
+   +-----+-----+
+   |     |     |
+ SQL   JSON   XMLTYPE
+         |
+  Blockchain Table
+         |
+     +---+---+
+     |       |
+    ORDS    APEX
+     |       |
+ REST API   Web App
+```
+
+---
+
+# Qué aprendiste
+
+Durante este taller trabajaste con:
+
+```text
+Oracle Autonomous AI Database
+        |
+        +-- Relational SQL
+        |
+        +-- Native JSON
+        |
+        +-- XMLTYPE
+        |
+        +-- Blockchain Table
+        |
+        +-- ORDS REST APIs
+        |
+        +-- Oracle APEX
+```
+
+Todo sobre una misma plataforma de datos.
+
+---
+
+# Reglas del taller
+
+1. `ADMIN` se utiliza únicamente durante la preparación inicial.
+2. Después del Lab 1 trabaja con tu usuario personal.
+3. No publiques contraseñas.
+4. No publiques tokens.
+5. No publiques secretos.
+6. No modifiques objetos pertenecientes a otros participantes.
+7. El fallo del `UPDATE` sobre Blockchain Table es intencional.
+8. Usa únicamente la URL entregada por el instructor.
+9. La configuración REST sin autenticación es exclusiva del laboratorio.
+
+---
+
+# Troubleshooting
+
+## SELECT USER devuelve ADMIN
+
+Cierra sesión.
+
+Ingresa con tu usuario.
+
+Vuelve a ejecutar:
+
+```sql
+SELECT USER
+FROM DUAL;
+```
+
+---
+
+## No puedo entrar a Database Actions
+
+Verifica que el usuario tenga:
+
+```text
+Web Access
+```
+
+---
+
+## No puedo crear el workspace APEX
+
+Verifica que tu usuario tenga:
+
+```text
+APEX_ADMINISTRATOR_ROLE
+```
+
+---
+
+## CREATE TABLE con JSON falla
+
+El taller requiere una versión/configuración compatible con:
+
+```text
+SQL JSON native data type
+```
+
+---
+
+## ORDS devuelve 404
+
+Verifica:
+
+```text
+Schema REST Enabled
+        +
+HOL_ORDERS_API_V REST Enabled
+        +
+URL correcta
+```
+
+Copia la URL directamente desde Database Actions.
+
+---
+
+## El UPDATE de Blockchain Table falla
+
+Correcto.
+
+Ese es el resultado esperado.
+
+---
+
+## No puedo eliminar Blockchain Table
+
+Las Blockchain Tables tienen reglas de retención.
+
+No intentes modificar la configuración del ambiente durante el taller.
+
+---
+
+# Fuentes oficiales Oracle
+
+Este workshop utiliza documentación oficial Oracle como referencia técnica.
+
+### Autonomous Database — Users
+
+https://docs.oracle.com/en/cloud/paas/autonomous-database/serverless/adbsb/manage-users-create.html
+
+### Database Actions — Create APEX Workspace
+
+https://docs.oracle.com/en-us/iaas/database-tools/doc/create-workspace.html
+
+### Oracle AI Database 26ai — JSON
+
+https://docs.oracle.com/en/database/oracle/oracle-database/26/adjsn/json-data-type.html
+
+### Oracle AI Database 26ai — JSON Developer's Guide
+
+https://docs.oracle.com/en/database/oracle/oracle-database/26/adjsn/
+
+### Oracle AI Database 26ai — XML DB
+
+https://docs.oracle.com/en/database/oracle/oracle-database/26/adxdb/
+
+### Oracle AI Database 26ai — Blockchain Tables
+
+https://docs.oracle.com/en/database/oracle/oracle-database/26/cncpt/tables-and-table-clusters.html
+
+### DBMS_BLOCKCHAIN_TABLE
+
+https://docs.oracle.com/en/database/oracle/oracle-database/26/arpls/dbms_blockchain_table.html
+
+### Oracle REST Data Services
+
+https://docs.oracle.com/en/database/oracle/oracle-rest-data-services/26.2/orddg/ORDS-reference.html
+
+### Oracle LiveLabs
+
+https://livelabs.oracle.com/
+
+---
+
+# Fin del Hands-on Lab
+
+## Oracle Autonomous AI Database
+
+```text
+Relational
++
+JSON
++
+XML
++
+Blockchain Table
++
+REST API
++
+APEX
+```
+
+**Una sola plataforma de datos.  
+Múltiples modelos.  
+Múltiples formas de consumo.**
